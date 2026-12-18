@@ -6,6 +6,7 @@ require __DIR__ . '/../vendor/autoload.php';
 
 use App\Database;
 use App\Disponibilite;
+use App\Prix;
 use App\Regles;
 
 Flight::set('flight.views.path', __DIR__ . '/../views');
@@ -42,9 +43,10 @@ Flight::route('POST /reserver', function () use ($afficher) {
         'date_fin' => $fin,
     ];
 
-    $menuStmt = $pdo->prepare('SELECT code FROM menus WHERE code = :menu');
+    $menuStmt = $pdo->prepare('SELECT code, prix FROM menus WHERE code = :menu');
     $menuStmt->execute([':menu' => $menu]);
-    $menuExiste = $menuStmt->fetchColumn() !== false;
+    $menuRow = $menuStmt->fetch();
+    $menuExiste = $menuRow !== false;
     if (!Regles::saisiesCorrectes($client, $couvertsTexte, $menuExiste)) {
         $afficher($pdo, 'R1 : saisies incorrectes.', 'erreur', $dateJour, $saisie);
         return;
@@ -77,11 +79,12 @@ Flight::route('POST /reserver', function () use ($afficher) {
         return;
     }
 
+    $montant = Prix::calculer($couverts, $nombreJours, (int) $menuRow['prix'], $ecart);
     $insert = $pdo->prepare(
         'INSERT INTO reservations
             (client, menu, couverts, date_debut, date_fin, montant, statut, date_reservation)
          VALUES
-            (:client, :menu, :couverts, :debut, :fin, 0, :statut, :date_jour)'
+            (:client, :menu, :couverts, :debut, :fin, :montant, :statut, :date_jour)'
     );
     $insert->execute([
         ':client' => $client,
@@ -89,10 +92,11 @@ Flight::route('POST /reserver', function () use ($afficher) {
         ':couverts' => $couverts,
         ':debut' => $debut,
         ':fin' => $fin,
+        ':montant' => $montant,
         ':statut' => 'confirmee',
         ':date_jour' => $dateJour,
     ]);
-    $afficher($pdo, 'Réservation enregistrée.', 'succes', $dateJour);
+    $afficher($pdo, 'Réservation enregistrée — montant ' . number_format($montant, 0, '', ' ') . ' Ar.', 'succes', $dateJour);
 });
 
 Flight::start();

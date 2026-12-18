@@ -99,6 +99,15 @@ Les dates sont créées avec `DateTime::createFromFormat()` pour éviter toute l
 - R4 : capacité 120, réservations annulées et chevauchements testés avec les cas N1-18 à N1-24.
 - Résultat de la reprise complète : les 24 cas du niveau 1 ont été vérifiés.
 
+## Vérifications niveau 2
+
+- R5 : prix de base et majoration express testés avec les cas N2-01 à N2-05.
+- R6 : remise à partir de 100 repas testée avec les cas N2-06 à N2-09.
+- R7 : arrondi à la centaine supérieure inclus dans les résultats N2-05, N2-08 et N2-09.
+- R8 : 100 %, 50 %, 0 %, déjà commencée, déjà annulée et numéro inconnu testés avec N2-10 à N2-19.
+- Résultat de la reprise complète : les 9 cas de prix et les 10 cas d'annulation ont été vérifiés.
+- Bonus B1 : les 4 cas ont été vérifiés.
+
 ---
 
 ## Réponses aux questions de réflexion

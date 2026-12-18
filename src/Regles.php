@@ -26,7 +26,6 @@ final class Regles
         if (preg_match('/^\d{4}-\d{2}-\d{2}$/D', $texte) !== 1) {
             return false;
         }
-
         $date = DateTime::createFromFormat('!Y-m-d', $texte);
         return $date !== false && $date->format('Y-m-d') === $texte;
     }
@@ -36,5 +35,12 @@ final class Regles
         $dateDebut = DateTime::createFromFormat('!Y-m-d', $debut);
         $dateFin = DateTime::createFromFormat('!Y-m-d', $fin);
         return (int) $dateDebut->diff($dateFin)->format('%a') + 1;
+    }
+
+    public static function ecart(string $dateJour, string $dateDebut): int
+    {
+        $jour = DateTime::createFromFormat('!Y-m-d', $dateJour);
+        $debut = DateTime::createFromFormat('!Y-m-d', $dateDebut);
+        return (int) $jour->diff($debut)->format('%r%a');
     }
 }

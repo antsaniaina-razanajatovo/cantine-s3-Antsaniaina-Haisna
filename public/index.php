@@ -5,6 +5,7 @@ declare(strict_types=1);
 require __DIR__ . '/../vendor/autoload.php';
 
 use App\Database;
+use App\Disponibilite;
 use App\Regles;
 
 Flight::set('flight.views.path', __DIR__ . '/../views');
@@ -33,7 +34,9 @@ Flight::route('POST /reserver', function () use ($afficher) {
     $debut = trim((string) ($donnees['date_debut'] ?? ''));
     $fin = trim((string) ($donnees['date_fin'] ?? ''));
     $dateJour = trim((string) ($donnees['date_jour'] ?? ''));
-    $saisie = compact('client', 'menu') + [
+    $saisie = [
+        'client' => $client,
+        'menu' => $menu,
         'couverts' => $couvertsTexte,
         'date_debut' => $debut,
         'date_fin' => $fin,
@@ -46,7 +49,6 @@ Flight::route('POST /reserver', function () use ($afficher) {
         $afficher($pdo, 'R1 : saisies incorrectes.', 'erreur', $dateJour, $saisie);
         return;
     }
-
     if (
         !Regles::dateValide($debut)
         || !Regles::dateValide($fin)
@@ -64,6 +66,16 @@ Flight::route('POST /reserver', function () use ($afficher) {
         $afficher($pdo, 'R2 : la durée dépasse 5 jours.', 'erreur', $dateJour, $saisie);
         return;
     }
+    $ecart = Regles::ecart($dateJour, $debut);
+    if ($ecart < 2) {
+        $afficher($pdo, 'R3 : le délai de préparation est insuffisant.', 'erreur', $dateJour, $saisie);
+        return;
+    }
+    $couverts = (int) $couvertsTexte;
+    if (!Disponibilite::periodeDisponible($pdo, $debut, $nombreJours, $couverts)) {
+        $afficher($pdo, 'R4 : la cuisine dépasse la capacité de 120 couverts.', 'erreur', $dateJour, $saisie);
+        return;
+    }
 
     $insert = $pdo->prepare(
         'INSERT INTO reservations
@@ -74,7 +86,7 @@ Flight::route('POST /reserver', function () use ($afficher) {
     $insert->execute([
         ':client' => $client,
         ':menu' => $menu,
-        ':couverts' => (int) $couvertsTexte,
+        ':couverts' => $couverts,
         ':debut' => $debut,
         ':fin' => $fin,
         ':statut' => 'confirmee',

@@ -5,6 +5,7 @@ declare(strict_types=1);
 require __DIR__ . '/../vendor/autoload.php';
 
 use App\Database;
+use App\Annulation;
 use App\Disponibilite;
 use App\Prix;
 use App\Regles;
@@ -97,6 +98,50 @@ Flight::route('POST /reserver', function () use ($afficher) {
         ':date_jour' => $dateJour,
     ]);
     $afficher($pdo, 'Réservation enregistrée — montant ' . number_format($montant, 0, '', ' ') . ' Ar.', 'succes', $dateJour);
+});
+
+Flight::route('POST /annuler/@id', function (string $id) use ($afficher) {
+    $pdo = Database::connexion();
+    $donnees = Flight::request()->data->getData();
+    $dateJour = trim((string) ($donnees['date_jour'] ?? ''));
+    $stmt = $pdo->prepare('SELECT * FROM reservations WHERE id = :id');
+    $stmt->execute([':id' => $id]);
+    $reservation = $stmt->fetch();
+
+    if (
+        $reservation === false
+        || $reservation['statut'] === 'annulee'
+        || !Regles::dateValide($dateJour)
+    ) {
+        $afficher($pdo, 'R8 : annulation refusée.', 'erreur', $dateJour);
+        return;
+    }
+
+    $ecart = Regles::ecart($dateJour, $reservation['date_debut']);
+    if ($ecart < 0) {
+        $afficher($pdo, 'R8 : la réservation a déjà commencé.', 'erreur', $dateJour);
+        return;
+    }
+
+    $remboursement = Annulation::remboursement((int) $reservation['montant'], $ecart);
+    $update = $pdo->prepare(
+        'UPDATE reservations
+         SET statut = :statut, date_annulation = :date_annulation, remboursement = :remboursement
+         WHERE id = :id'
+    );
+    $update->execute([
+        ':statut' => 'annulee',
+        ':date_annulation' => $dateJour,
+        ':remboursement' => $remboursement,
+        ':id' => $id,
+    ]);
+
+    $afficher(
+        $pdo,
+        'Réservation annulée — remboursement ' . number_format($remboursement, 0, '', ' ') . ' Ar.',
+        'succes',
+        $dateJour
+    );
 });
 
 Flight::start();

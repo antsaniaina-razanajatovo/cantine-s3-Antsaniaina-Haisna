@@ -79,6 +79,10 @@ Flight::route('POST /reserver', function () use ($afficher) {
         $afficher($pdo, 'R4 : la cuisine dépasse la capacité de 120 couverts.', 'erreur', $dateJour, $saisie);
         return;
     }
+    if (Regles::chevauchement($pdo, $client, $debut, $fin)) {
+        $afficher($pdo, 'B1 : le même client possède déjà une réservation qui chevauche cette période.', 'erreur', $dateJour, $saisie);
+        return;
+    }
 
     $montant = Prix::calculer($couverts, $nombreJours, (int) $menuRow['prix'], $ecart);
     $insert = $pdo->prepare(

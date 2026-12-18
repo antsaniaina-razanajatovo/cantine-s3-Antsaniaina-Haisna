@@ -4,10 +4,10 @@
 
 | | Nom et prénom | Numéro d'étudiant | Identifiant GitHub ou GitLab |
 |---|---|---|---|
-| Étudiant A | RAZANAJATOVO Antsaniaina Ruddy| ETU | 4659|
-| Étudiant B | RAKOTONANAHARY Hasina Barijaona| ETU | 4902|
+| Étudiant A | RAZANAJATOVO Antsaniaina Ruddy | ETU4659 | antsaniaina-razanajatovo |
+| Étudiant B | RAKOTONANAHARY Hasina Barijaona | ETU4902 | koanamahavany-dev |
 
-Adresse du dépôt public : 
+Adresse du dépôt public : https://github.com/antsaniaina-razanajatovo/cantine-s3-Antsaniaina-Haisna
 
 ---
 
@@ -80,7 +80,24 @@ Cherchez une méthode avec `intdiv` ou avec `%` (le reste de la division), puis 
 
 ## Nos décisions
 
-La route `POST /reserver` lit les champs sous forme de texte, puis applique R1, R2, R3 et R4 dans cet ordre. Les fonctions de validation des dates se trouvent dans `public/index.php`. R4 vérifie la somme des couverts confirmés jour par jour avec une requête préparée. La difficulté principale a été de gérer strictement les textes numériques et les dates invalides sans les convertir implicitement.
+Les règles sont centralisées dans `public/index.php`, avant `Flight::start()`.
+
+- R1 et R2 contrôlent les saisies, les dates et la durée dans `POST /reserver`.
+- R3 calcule l'écart entre la date du jour et le premier jour.
+- R4 parcourt chaque jour demandé et interroge les réservations confirmées dont la période contient ce jour.
+- R5, R6 et R7 sont réunis dans la fonction `$calculerMontant`, appelée après les contrôles.
+- R8 est appliquée dans `POST /annuler/@id` et utilise `statut = 'annulee'` au lieu de supprimer la ligne.
+- B1 compare les noms sans tenir compte des majuscules/minuscules et vérifie les chevauchements après R4.
+
+Les dates sont créées avec `DateTime::createFromFormat()` pour éviter toute lecture de l'horloge du serveur. Tous les montants sont manipulés comme des entiers avec `intdiv` et l'arrondi modulo 100.
+
+## Vérifications niveau 1
+
+- R1 : noms, couverts et menu testés avec les cas N1-01 à N1-09.
+- R2 : dates réelles, format, fin avant début et durée testés avec les cas N1-10 à N1-14.
+- R3 : délais de 0, 1 et 2 jours testés avec les cas N1-15 à N1-17.
+- R4 : capacité 120, réservations annulées et chevauchements testés avec les cas N1-18 à N1-24.
+- Résultat de la reprise complète : les 24 cas du niveau 1 ont été vérifiés.
 
 ---
 
@@ -88,12 +105,12 @@ La route `POST /reserver` lit les champs sous forme de texte, puis applique R1, 
 
 ### Niveau 1
 
-1. Les contrôles du navigateur ne sont pas fiables : ils peuvent être désactivés, contournés ou envoyés directement par un autre client. Les contrôles PHP restent nécessaires sur le serveur.
-2. R4 filtre les réservations avec `statut = 'confirmee'` avant de sommer les couverts. Sans ce filtre, Mme Hanta pourrait manquer de places, car une réservation annulée continuerait à bloquer la cuisine.
-3. L'ordre fixe évite des messages multiples et garantit toujours le même diagnostic. Par exemple, un nom vide avec des couverts 51 viole R1 sur deux champs ; R1 s'affiche seule avant R2 ou R3.
+1. Les contrôles du navigateur peuvent être contournés ou désactivés et ne constituent pas une vérification fiable. Les champs sont volontairement en texte libre : le serveur doit donc valider eux-mêmes le nom, les couverts, le menu et les dates.
+2. La règle est appliquée dans la requête R4 avec `statut = 'confirmee'`. Si cette condition était oubliée, les réservations annulées continueraient à consommer des places et Mme Hanta pourrait se voir refuser une demande alors que la cuisine dispose encore de places.
+3. L'ordre fixe évite les messages ambigus et garantit que chaque refus commence par la première règle violée. Par exemple, un nom vide avec une date inexistante viole R1 et R2 : R1 s'affiche en premier.
 
 ### Niveau 2
 
-1. 
-2. 
-3. 
+1. Les nombres à virgule peuvent produire des erreurs d'arrondi : en PHP, `0.1 + 0.2` n'est pas strictement égal à `0.3`. L'argent est conservé en Ariary entiers afin d'effectuer des divisions exactes avec `intdiv` et d'arrondir sans flottants.
+2. Marquer une réservation annulée conserve son historique : on conserve notamment son client, sa période, son montant d'origine, sa date d'annulation et son remboursement. Une suppression ferait perdre ces informations comptables.
+3. Passer la date du jour permet de rejouer exactement les jeux d'essai sans attendre une date réelle. Cela rend les tests reproductibles et permet de tester les anniversaires de délai, les remboursements à plusieurs dates et les réservations déjà commencées.
